@@ -27,14 +27,24 @@ if (-not $spId) {
     $spId = az ad sp create --id $appId --query id -o tsv
 }
 
-$credName = 'github-main-branch'
-$existing = az ad app federated-credential list --id $appId --query "[?name=='$credName'].name" -o tsv
-if (-not $existing) {
-    Write-Host 'Adding federated credential for the main branch...' -ForegroundColor Cyan
+# GitHub's OIDC token "subject" must match exactly. Newer repos send a subject that includes the
+# immutable owner and repo IDs (repo:owner@123/name@456:...), older ones the plain form. Register both.
+$subjects = [ordered]@{ 'github-main-branch' = "repo:${GitHubRepo}:ref:refs/heads/main" }
+if (Get-Command gh -ErrorAction SilentlyContinue) {
+    $repoInfo = gh api "repos/$GitHubRepo" --jq '{owner: .owner.login, ownerId: .owner.id, name: .name, id: .id}' 2>$null | ConvertFrom-Json
+    if ($repoInfo) {
+        $subjects['github-main-branch-ids'] = "repo:$($repoInfo.owner)@$($repoInfo.ownerId)/$($repoInfo.name)@$($repoInfo.id):ref:refs/heads/main"
+    }
+}
+
+foreach ($credName in $subjects.Keys) {
+    $existing = az ad app federated-credential list --id $appId --query "[?name=='$credName'].name" -o tsv
+    if ($existing) { continue }
+    Write-Host "Adding federated credential $credName ($($subjects[$credName]))..." -ForegroundColor Cyan
     $cred = @{
         name      = $credName
         issuer    = 'https://token.actions.githubusercontent.com'
-        subject   = "repo:${GitHubRepo}:ref:refs/heads/main"
+        subject   = $subjects[$credName]
         audiences = @('api://AzureADTokenExchange')
     } | ConvertTo-Json
     $tmp = New-TemporaryFile
