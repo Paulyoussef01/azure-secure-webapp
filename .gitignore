@@ -1,0 +1,13 @@
+# Local parameter files (contain your email / personal values)
+*.local.bicepparam
+
+# Compiled ARM templates
+infra/**/*.json
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Deploy artefacts
+*.zip

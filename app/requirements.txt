@@ -1,0 +1,4 @@
+flask==3.0.3
+gunicorn==23.0.0
+pymssql>=2.3,<3
+azure-monitor-opentelemetry>=1.6,<2

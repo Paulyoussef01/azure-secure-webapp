@@ -1,0 +1,41 @@
+name: Infra CI
+
+on:
+  pull_request:
+    paths: ["infra/**"]
+  push:
+    branches: [main]
+    paths: ["infra/**", ".github/workflows/infra-ci.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Bicep
+        run: az bicep install
+
+      - name: Lint
+        run: az bicep lint --file infra/main.bicep
+
+      - name: Build (compile to ARM JSON)
+        run: az bicep build --file infra/main.bicep --stdout > /dev/null
+
+      - name: Build parameters file
+        run: az bicep build-params --file infra/main.example.bicepparam --stdout > /dev/null
+
+  security-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Checkov IaC security scan
+        uses: bridgecrewio/checkov-action@v12
+        with:
+          directory: infra
+          framework: bicep
+          soft_fail: true # report findings without failing the build
