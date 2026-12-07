@@ -87,8 +87,10 @@ def index():
     visits, error = None, None
     try:
         visits = record_visit()
-    except Exception as exc:  # show the failure on the page; it's a demo app
-        error = str(exc)
+    except (pymssql.Error, KeyError, OSError) as exc:
+        # Expected failures: database/network errors or a missing app setting.
+        # Shown on the page because this is a demo; a real app would log them instead.
+        error = f"{type(exc).__name__}: {exc}"
     return render_template_string(PAGE, visits=visits, error=error, sql_ip=resolve_sql_ip())
 
 
